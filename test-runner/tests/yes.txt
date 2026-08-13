@@ -1,0 +1,9 @@
+Tests running "yes"
+
+Stopping process when done
+args: again and
+# It would run forever, but we stop the process here as we have no more
+# expectations on it.
+< again and
+< again and
+< again and

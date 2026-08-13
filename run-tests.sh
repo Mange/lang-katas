@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#
+# Run tests for all the projects in the workspace. If `test-runner` is
+# implemented in multiple languages, all implementations of it will be used on
+# all the projects.
+#
+
+# Supported languages
+langs=(
+  rust
+)
+
+test_runners=()
+
+build_project() {
+  local project="$1"
+  local lang="$2"
+
+  case "$lang" in
+  rust)
+    (
+      cd "${project}/rust"
+      cargo build --quiet
+    )
+    echo "${project}/${lang}/target/debug/${project}"
+    ;;
+  *)
+    echo "Unsupported language: $lang"
+    exit 1
+    ;;
+  esac
+}
+
+test_project() {
+  local project="$1"
+  local lang="$2"
+  local testdir="${project}/tests"
+  local binary
+  binary=$(build_project "$project" "$lang")
+
+  for test_runner in "${test_runners[@]}"; do
+    # test-runner is a special case. We must instead invoke its own test script.
+    if [[ "$project" = "test-runner" ]]; then
+      "${project}/run-tests.sh" "${test_runner}"
+    else
+      echo "$test_runner" "$binary" -- "${project}/"tests/*.txt
+      "$test_runner" "$binary" -- "${project}/"tests/*.txt
+    fi
+  done
+}
+
+# Determine which test-runners are available, and build them.
+for lang in "${langs[@]}"; do
+  # Skip test-runner implementations that do not exist
+  if [ ! -d "test-runner/${lang}" ]; then
+    continue
+  fi
+
+  echo ">> Building test-runner/${lang}"
+  runner="$(build_project "test-runner" "$lang")"
+  test_runners+=("$runner")
+done
+
+for testdir in */tests; do
+  project=$(basename "$(dirname "$testdir")")
+
+  for lang in "${langs[@]}"; do
+    # Skip implementations that do not exist
+    if [ ! -d "${project}/${lang}" ]; then
+      continue
+    fi
+
+    test_project "$project" "$lang"
+  done
+done

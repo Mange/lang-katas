@@ -1,0 +1,7 @@
+Tests running "cat"
+
+Input and output
+> hello
+< hello
+# > world
+# < world

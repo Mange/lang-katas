@@ -1,0 +1,12 @@
+Tests running "echo"
+
+Simple output only
+args: hello world
+< hello world
+
+Comment as first and last steps
+args: bye
+# We should now get a single line of output:
+< bye
+# And now we can kill the process as we are
+# done with it.
