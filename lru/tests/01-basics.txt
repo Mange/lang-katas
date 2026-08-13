@@ -1,0 +1,103 @@
+Basics
+
+Clearing empty
+> CLEAR
+< 0
+> DUMP
+< 0
+
+Simple set and get
+> SET a hello
+< OK
+> GET b
+< NOTHING
+> GET a
+< OK hello
+> SIZE
+< 1
+
+Clearing values
+> SET a hello
+< OK
+> DUMP
+< 1 a hello
+> CLEAR
+< 1
+> DUMP
+< 0
+
+Exists and peek
+> EXISTS a
+< NO
+> PEEK a
+< NOTHING
+> SET a hello
+< OK
+> EXISTS a
+< YES
+> PEEK a
+< OK hello
+
+MRU and LRU
+> MRU
+< NOTHING
+> LRU
+< NOTHING
+> SET a first
+< OK
+> MRU
+< OK a
+> LRU
+< OK a
+> SET b second
+< OK
+> MRU
+< OK b
+> LRU
+< OK a
+> SET c third
+< OK
+> MRU
+< OK c
+> LRU
+< OK a
+
+Removing unknown
+> REMOVE unknown
+< NOTHING
+
+Removing mru maintains chain
+> SET a 1
+< OK
+> SET b 2
+< OK
+> SET c 3
+< OK
+> REMOVE c
+< OK
+> DUMP
+< 2 b 2 a 1
+
+Removing lru maintains chain
+> SET a 1
+< OK
+> SET b 2
+< OK
+> SET c 3
+< OK
+> REMOVE a
+< OK
+> DUMP
+< 2 c 3 b 2
+
+Removing inside chain
+> SET a 1
+< OK
+> SET b 2
+< OK
+> SET c 3
+< OK
+> REMOVE b
+< OK
+> DUMP
+< 2 c 3 a 1

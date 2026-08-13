@@ -1,0 +1,67 @@
+Usage
+
+Inserting is a use
+> SET first first
+< OK
+> SET second second
+< OK
+> MRU
+< OK second
+> SET third third
+< OK
+> MRU
+< OK third
+
+Updating is a use
+> SET first old
+< OK
+> SET second old
+< OK
+> SET first updated
+< OK
+> MRU
+< OK first
+> SIZE
+< 2
+
+Getting is a use
+> SET first first
+< OK
+> SET second second
+< OK
+> GET unknown
+< NOTHING
+> MRU
+< OK second
+> GET first
+< OK first
+> MRU
+< OK first
+
+Exists is not a use
+> SET first first
+< OK
+> SET second second
+< OK
+> EXISTS unknown
+< NO
+> MRU
+< OK second
+> EXISTS first
+< YES
+> MRU
+< OK second
+
+Peek is not a use
+> SET first first
+< OK
+> SET second second
+< OK
+> PEEK unknown
+< NOTHING
+> MRU
+< OK second
+> PEEK first
+< OK first
+> MRU
+< OK second

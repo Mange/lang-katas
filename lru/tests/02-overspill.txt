@@ -1,0 +1,46 @@
+Overspill
+
+Overfilling removes oldest
+args: --capacity 3
+> SET a first
+< OK
+> SET b second
+< OK
+> SIZE
+< 2
+> SET c third
+< OK
+> SIZE
+< 3
+# Inserting a fourth element removes the oldest entry.
+> SET d fourth
+< OK
+> SIZE
+< 3
+# The oldest entry (a) has been removed.
+> DUMP
+< 3 d fourth c third b second
+> GET a
+< NOTHING
+
+Oldest entry depends on usage order
+args: --capacity 3
+> SET alice 1
+< OK
+> SET bob 2
+< OK
+# Bob is in the front because it was the most recently used.
+> DUMP
+< 2 bob 2 alice 1
+# Reading alice puts it at the front of the list
+> GET alice
+< OK 1
+> DUMP
+< 2 alice 1 bob 2
+# Now add a third and fourth entry and see that bob is removed.
+> SET charlie 3
+< OK
+> SET dave 4
+< OK
+> DUMP
+< 3 dave 4 charlie 3 alice 1
