@@ -7,6 +7,25 @@ set -euo pipefail
 # all the projects.
 #
 
+only_project=""
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+  --help)
+    echo "Usage: $0 [--project <project>]"
+    exit 0
+    ;;
+  --project)
+    only_project="$2"
+    shift 2
+    ;;
+  *)
+    echo "Unknown argument: $1"
+    exit 1
+    ;;
+  esac
+done
+
 # Supported languages
 langs=(
   rust
@@ -83,6 +102,10 @@ done
 
 for testdir in */tests; do
   project=$(basename "$(dirname "$testdir")")
+
+  if [[ -n "$only_project" && "$project" != "$only_project" ]]; then
+    continue
+  fi
 
   for lang in "${langs[@]}"; do
     # Skip implementations that do not exist
