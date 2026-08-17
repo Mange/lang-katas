@@ -40,7 +40,7 @@ pub(crate) fn drive<'suite>(
 
     for step in &scenario.steps {
         match step {
-            Step::Input(input) => match writeln!(stdin, "{}\n", input) {
+            Step::Input(input) => match writeln!(stdin, "{}", input) {
                 Ok(_) => {
                     result.passed_steps.push(step);
                 }
