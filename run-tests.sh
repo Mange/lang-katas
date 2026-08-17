@@ -22,8 +22,23 @@ build_project() {
   rust)
     (
       cd "${project}/rust"
-      cargo test && cargo build --quiet
+      cargo test
+      cargo build --quiet
     )
+    ;;
+  *)
+    echo "Unsupported language: $lang"
+    exit 1
+    ;;
+  esac
+}
+
+project_binary() {
+  local project="$1"
+  local lang="$2"
+
+  case "$lang" in
+  rust)
     echo "${project}/${lang}/target/debug/${project}"
     ;;
   *)
@@ -38,7 +53,9 @@ test_project() {
   local lang="$2"
   local testdir="${project}/tests"
   local binary
-  binary=$(build_project "$project" "$lang")
+
+  build_project "$project" "$lang"
+  binary=$(project_binary "$project" "$lang")
 
   for test_runner in "${test_runners[@]}"; do
     # test-runner is a special case. We must instead invoke its own test script.
@@ -59,7 +76,8 @@ for lang in "${langs[@]}"; do
   fi
 
   echo ">> Building test-runner/${lang}"
-  runner="$(build_project "test-runner" "$lang")"
+  build_project "test-runner" "$lang"
+  runner="$(project_binary "test-runner" "$lang")"
   test_runners+=("$runner")
 done
 
