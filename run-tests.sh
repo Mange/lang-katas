@@ -22,7 +22,7 @@ build_project() {
   rust)
     (
       cd "${project}/rust"
-      cargo build --quiet
+      cargo test && cargo build --quiet
     )
     echo "${project}/${lang}/target/debug/${project}"
     ;;

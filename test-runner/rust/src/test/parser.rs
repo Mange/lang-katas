@@ -18,7 +18,7 @@ struct ScenarioBuild {
     steps: Vec<Step>,
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum State {
     #[default]
     TestName,
@@ -61,11 +61,10 @@ impl Parser {
                 Ok(())
             }
             ScenarioName => {
-                if trimmed.is_empty() {
-                    return self.die("Scenario name cannot be empty");
+                if !trimmed.is_empty() {
+                    self.current_scenario.name.replace(trimmed.to_string());
+                    self.state = ScenarioArgs;
                 }
-                self.current_scenario.name.replace(trimmed.to_string());
-                self.state = ScenarioArgs;
                 Ok(())
             }
             ScenarioArgs => {
@@ -89,7 +88,9 @@ impl Parser {
     }
 
     pub(crate) fn complete(mut self) -> Result<Test, String> {
-        self.complete_scenario()?;
+        if self.state != State::ScenarioName {
+            self.complete_scenario()?;
+        }
 
         let Some(name) = self.name else {
             return Err("Expected at least one test to be specified".to_string());
@@ -136,11 +137,11 @@ impl FromStr for Step {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if let Some(input) = s.strip_prefix("> ") {
+        if let Some(input) = s.strip_prefix(">") {
             Ok(Step::Input(input.trim().to_string()))
-        } else if let Some(output) = s.strip_prefix("< ") {
+        } else if let Some(output) = s.strip_prefix("<") {
             Ok(Step::Output(output.trim().to_string()))
-        } else if let Some(comment) = s.strip_prefix("# ") {
+        } else if let Some(comment) = s.strip_prefix("#") {
             Ok(Step::Comment(comment.trim().to_string()))
         } else {
             Err(format!("Invalid step line: \"{}…\"", &s[0..s.len().min(5)]))
@@ -186,4 +187,32 @@ fn test_parse_simple() {
             Step::Output("world".to_string())
         ],
     );
+}
+
+#[test]
+fn test_extra_empty_lines() {
+    use std::assert_matches;
+
+    let mut parser = Parser::new();
+
+    assert_matches!(parser.feed_line("Name of test"), Ok(()));
+    assert_matches!(parser.feed_line(""), Ok(()));
+    assert_matches!(parser.feed_line(""), Ok(()));
+    assert_matches!(parser.feed_line("Scenario 1"), Ok(()));
+    assert_matches!(parser.feed_line("> hello"), Ok(()));
+    assert_matches!(parser.feed_line(""), Ok(()));
+    assert_matches!(parser.feed_line(""), Ok(()));
+    assert_matches!(parser.feed_line("Scenario 2"), Ok(()));
+    assert_matches!(parser.feed_line(">"), Ok(()));
+    assert_matches!(parser.feed_line(""), Ok(()));
+
+    let test = parser
+        .complete()
+        .expect("Parser should complete successfully");
+    assert_eq!(test.name, "Name of test");
+    assert_eq!(test.scenarios.len(), 2);
+    assert_eq!(test.scenarios[0].name, "Scenario 1");
+    assert_eq!(test.scenarios[1].name, "Scenario 2");
+    assert_eq!(test.scenarios[1].steps.len(), 1);
+    assert_eq!(test.scenarios[1].steps[0], Step::Input("".to_string()));
 }
