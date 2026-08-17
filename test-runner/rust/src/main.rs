@@ -2,12 +2,12 @@ mod options;
 mod runner;
 mod test;
 
+use colored::Colorize;
 use std::{env, ffi::OsStr};
-
-use options::OptionsParsingResult;
 
 use crate::{
     options::Options,
+    options::OptionsParsingResult,
     runner::{RunResult, Runner},
     test::Suite,
 };
@@ -46,7 +46,11 @@ fn main() {
     let results = run_suite(&suite, &options);
     let stats = results.stats();
 
-    println!("Results: {} passed, {} failed", stats.passed, stats.failed);
+    println!(
+        "Results: {passed}, {failed}",
+        passed = format!("{} passed", stats.passed).green(),
+        failed = format!("{} failed", stats.failed).red()
+    );
 
     if stats.failed == 0 {
         std::process::exit(0);
@@ -76,19 +80,17 @@ fn run_suite<'suite>(suite: &'suite Suite, options: &Options) -> RunResult<'suit
 
     runner.on_scenario_end(|_scenario, result| match &result.failure {
         Some(failure) => {
-            println!("FAIL");
+            println!("{}", " FAIL ".red().reversed());
             for step in &result.passed_steps {
-                // TODO: Colorize
                 println!("  {}", step);
             }
             if let Some(step) = failure.step {
-                // TODO: Colorize
-                println!("  {}", step);
+                println!("{}", format!("! {}", step).green());
             }
-            println!("  {}", failure.message);
+            println!("{}", format!("! {}", failure.message).red());
         }
         None => {
-            println!("OK");
+            println!("{}", " OK ".green().reversed());
         }
     });
 
@@ -98,7 +100,7 @@ fn run_suite<'suite>(suite: &'suite Suite, options: &Options) -> RunResult<'suit
             println!();
         }
         scenario_count += 1;
-        println!("===== {} =====", test.name);
+        println!("{}", test.name.cyan().bold());
     });
 
     // runner.on_test_end(|_test, _results| {

@@ -36,8 +36,7 @@ pub(crate) fn drive<'suite>(
     };
 
     let stdin = child.stdin.as_mut().unwrap();
-    let mut stdout = BufReader::new(child.stdout.as_mut().unwrap());
-    let mut line = String::new();
+    let mut lines = BufReader::new(child.stdout.as_mut().unwrap()).lines();
 
     for step in &scenario.steps {
         match step {
@@ -54,31 +53,34 @@ pub(crate) fn drive<'suite>(
                 }
             },
 
-            Step::Output(expected_output) => {
-                // Read a line from stdout.
-                line.clear();
-                match stdout.read_line(&mut line) {
-                    Ok(_) => {
-                        let trimmed_line = line.trim();
-                        if trimmed_line == expected_output.trim() {
-                            result.passed_steps.push(step);
-                        } else {
-                            result.failure = Some(Failure {
-                                step: Some(step),
-                                message: format!("Received: {}", trimmed_line),
-                            });
-                            break;
-                        }
-                    }
-                    Err(e) => {
+            Step::Output(expected_output) => match lines.next() {
+                Some(Ok(line)) => {
+                    let trimmed_line = line.trim();
+                    if trimmed_line == expected_output.trim() {
+                        result.passed_steps.push(step);
+                    } else {
                         result.failure = Some(Failure {
                             step: Some(step),
-                            message: format!("Failed to read from stdout: {}", e),
+                            message: format!("< {}", trimmed_line),
                         });
                         break;
                     }
                 }
-            }
+                Some(Err(e)) => {
+                    result.failure = Some(Failure {
+                        step: Some(step),
+                        message: format!("Failed to read from stdout: {}", e),
+                    });
+                    break;
+                }
+                None => {
+                    result.failure = Some(Failure {
+                        step: Some(step),
+                        message: "No more output".to_string(),
+                    });
+                    break;
+                }
+            },
 
             Step::Comment(_) => {
                 // Comments are ignored in the test execution.
@@ -87,7 +89,7 @@ pub(crate) fn drive<'suite>(
         }
     }
 
-    drop(stdout);
+    drop(lines);
     if let Err(error) = child.kill() {
         result.failure = Some(Failure {
             step: None,

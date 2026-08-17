@@ -1,3 +1,4 @@
+use colored::Colorize;
 use std::{
     fmt::Display,
     fs::File,
@@ -66,10 +67,11 @@ where
 
 impl Display for Step {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Step::Input(input) => write!(f, "> {}", input),
-            Step::Output(output) => write!(f, "< {}", output),
-            Step::Comment(comment) => write!(f, "# {}", comment),
-        }
+        let output = match self {
+            Step::Input(input) => format!("> {}", input).blue(),
+            Step::Output(output) => format!("< {}", output).yellow(),
+            Step::Comment(comment) => format!("# {}", comment).dimmed(),
+        };
+        write!(f, "{}", output)
     }
 }
