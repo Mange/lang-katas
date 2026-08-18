@@ -24,6 +24,12 @@ for some languages and how they deal with data structures.
 Having a Plagiarism And Environmental Destruction Machine (PAEDM) produce the
 code for me would rob me of that opportunity to learn.
 
+## Running tests
+
+You can run the tests by invoking the `./run-tests.sh` script. It should
+build the `test-runner` binary for all available languages, and then run all
+sub-projects tests with all available test runners.
+
 ## License
 
 None of this code is intended to be used in any production system. It's a test
