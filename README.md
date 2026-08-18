@@ -14,3 +14,24 @@ can be used to run tests against a binary.
 
 See `test-runner/README.md` for more information about how tests are written
 and expected to be executed.
+
+### No AI policy
+
+Using LLMs to produce code is evil and unethical, but in this repo it would
+also be stupid and counterproductive. I do this to learn and to get a feel
+for some languages and how they deal with data structures.
+
+Having a Plagiarism And Environmental Destruction Machine (PAEDM) produce the
+code for me would rob me of that opportunity to learn.
+
+## License
+
+None of this code is intended to be used in any production system. It's a test
+bed for me to learn and experiment, so the code will be subpar in a lot of
+instances. Some of the languages I use here also have native implementations,
+or well-maintained libraries you can use instead.
+
+Use this code to learn things on your own, not to solve problems.
+
+Since code must be published under a license, the code is licensed under
+GPL-3.0.
