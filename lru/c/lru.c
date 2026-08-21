@@ -1,7 +1,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "hashtable.h"
 #include "lru.h"
+
+#define UNUSED(x) (void)(x)
 
 typedef struct lru_node {
   char *key;
@@ -17,8 +20,11 @@ typedef struct lru_node {
 
 struct lru {
   size_t capacity;
-  size_t size;
   void (*destructor)(void *);
+
+  // hashtable of key -> lru_node
+  hashtable_t *ht;
+
   lru_node_t *head;
   lru_node_t *tail;
 };
@@ -31,15 +37,43 @@ void _lru_move_to_head(lru_t *cache, lru_node_t *node);
 void _lru_free_node_value(lru_t *cache, lru_node_t *node);
 void _lru_free_node(lru_t *cache, lru_node_t *node);
 
+void _free_ht_key(void *key, void *data);
+void _free_ht_value(void *value, void *data);
+
 lru_t *lru_create(size_t capacity, void (*destructor)(void *)) {
   lru_t *lru = malloc(sizeof(lru_t));
   if (!lru) {
     return NULL;
   }
 
+  // The hash table will be the owner of all the nodes and data, but we have
+  // references between the nodes inside of the nodes themselves, and to the
+  // head and tail nodes in the lru struct.
+  //
+  // For this reason, we need custom cleanup functions that makes sure to
+  // maintain the references properly.
+  hashtable_options ht_options = {
+      // Hashtable will try to use capacity*2 to reduce hash collisions.
+      // TODO: This knowledge should not be needed on the outside… Can the
+      // interface be improved for this?
+      .capacity = capacity * 2,
+      .hash_function = (hashkey_t (*)(const void *))hash_string,
+      .key_cmp = (int (*)(const void *, const void *))strcmp,
+
+      .value_destructor_data = NULL,
+      .key_destructor_data = NULL,
+      .value_destructor = _free_ht_value,
+      .key_destructor = _free_ht_key};
+  hashtable_t *ht = hashtable_create(ht_options);
+  if (!ht) {
+    free(lru);
+    return NULL;
+  }
+
+  hashtable_set_value_destructor_data(ht, lru);
   lru->capacity = capacity;
-  lru->size = 0;
   lru->destructor = destructor;
+  lru->ht = ht;
   lru->head = NULL;
   lru->tail = NULL;
 
@@ -54,28 +88,12 @@ void lru_destroy(lru_t *lru) {
   free(lru);
 }
 
-size_t lru_size(lru_t *lru) { return lru->size; }
+size_t lru_size(lru_t *lru) { return hashtable_size(lru->ht); }
 
 size_t lru_clear(lru_t *lru) {
-  size_t count = 0;
-  lru_node_t *current = lru->head;
-
-  while (current) {
-    lru_node_t *next = current->next;
-    if (lru->destructor) {
-      lru->destructor(current->value);
-    }
-    free(current->key);
-    free(current);
-    current = next;
-    count++;
-  }
-
   lru->head = NULL;
   lru->tail = NULL;
-  lru->size = 0;
-
-  return count;
+  return hashtable_clear(lru->ht);
 }
 
 bool lru_set(lru_t *lru, const char *key, void *value) {
@@ -84,18 +102,20 @@ bool lru_set(lru_t *lru, const char *key, void *value) {
   }
 
   // If key already exist in the cache, reuse the item.
-  lru_node_t *node = _lru_get_node(lru, key);
+  // Note: If node is present, then node->key will be invalidated as the
+  // adoption frees the key.
+  lru_node_t *node = (lru_node_t *)hashtable_adopt(lru->ht, key);
 
-  // If cache is full, reuse the tail node instead.
-  if (node == NULL && lru->tail != NULL && lru->size >= lru->capacity) {
-    node = lru->tail;
-    // Update key of the tail node.
-    free(node->key);
-    node->key = strdup(key);
+  // Not found and full. Reuse the allocated tail node.
+  if (node == NULL && lru->tail != NULL &&
+      hashtable_size(lru->ht) >= lru->capacity) {
+
+    // Note: Invalidates node->key as it will be freed.
+    node = hashtable_adopt(lru->ht, lru->tail->key);
   }
 
   if (node != NULL) {
-    _lru_free_node_value(lru, node);
+    node->key = strdup(key);
     node->value = value;
   } else {
     // Neither full, nor existing. Allocate a new node.
@@ -103,9 +123,9 @@ bool lru_set(lru_t *lru, const char *key, void *value) {
     if (node == NULL) {
       return false;
     }
-    lru->size++;
   }
 
+  hashtable_set(lru->ht, node->key, node);
   _lru_move_to_head(lru, node);
   return true;
 }
@@ -134,7 +154,7 @@ bool lru_has(lru_t *lru, const char *key) {
 }
 
 bool lru_remove(lru_t *lru, const char *key) {
-  lru_node_t *node = _lru_get_node(lru, key);
+  lru_node_t *node = hashtable_adopt(lru->ht, key);
   if (node == NULL) {
     return false;
   }
@@ -148,8 +168,6 @@ bool lru_remove(lru_t *lru, const char *key) {
   }
 
   _lru_disconnect_node(node);
-  lru->size--;
-
   _lru_free_node(lru, node);
   return true;
 }
@@ -175,7 +193,7 @@ lru_item_t lru_get_lru(lru_t *lru) {
 lru_mru_iterator_t lru_iterate_mru(lru_t *lru) {
   lru_mru_iterator_t iter = {.key = NULL,
                              .value = NULL,
-                             .remaining = lru->size,
+                             .remaining = lru_size(lru),
                              ._lru = lru,
                              ._current = NULL};
   return iter;
@@ -215,16 +233,7 @@ lru_node_t *_lru_create_node(const char *key, void *value) {
 }
 
 lru_node_t *_lru_get_node(lru_t *lru, const char *key) {
-  lru_node_t *current = lru->head;
-
-  while (current) {
-    if (strcmp(current->key, key) == 0) {
-      return current;
-    }
-    current = current->next;
-  }
-
-  return NULL;
+  return (lru_node_t *)hashtable_get(lru->ht, key);
 }
 
 void _lru_disconnect_node(lru_node_t *node) {
@@ -268,6 +277,19 @@ void _lru_move_to_head(lru_t *lru, lru_node_t *node) {
   if (node->next == NULL) {
     lru->tail = node;
   }
+}
+
+void _free_ht_key(void *value, void *data) {
+  // Don't actually free the keys. The keys are owned by the value, so only free
+  // when the value is cleaned up.
+  UNUSED(value);
+  UNUSED(data);
+}
+
+void _free_ht_value(void *value, void *data) {
+  lru_t *cache = data;
+  lru_node_t *node = (lru_node_t *)value;
+  _lru_free_node(cache, node);
 }
 
 void _lru_free_node_value(lru_t *cache, lru_node_t *node) {

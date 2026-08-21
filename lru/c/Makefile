@@ -1,8 +1,8 @@
 .PHONY: all clean
 
 BIN_NAME = bin/lru
-HEADERS = lru.h cli.h
-SOURCES = main.c lru.c cli.c
+HEADERS = lru.h cli.h hashtable.h
+SOURCES = main.c lru.c cli.c hashtable.c
 
 all: $(BIN_NAME)
 
