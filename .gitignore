@@ -1,2 +1,5 @@
 # Rust output
 */rust/target
+
+# C output
+lru/c/lru
