@@ -1,13 +1,14 @@
 .PHONY: all clean
 
-BIN_NAME = lru
+BIN_NAME = bin/lru
 HEADERS = lru.h cli.h
 SOURCES = main.c lru.c cli.c
 
-all: lru
+all: $(BIN_NAME)
 
 clean:
-	rm -f lru
+	rm -f "$(BIN_NAME)"
 
-lru: $(SOURCES) $(HEADERS)
-	clang -Wall -Wextra -Werror -g -o $(BIN_NAME) $(SOURCES)
+$(BIN_NAME): $(SOURCES) $(HEADERS)
+	mkdir -p "$$(dirname "$(BIN_NAME)")"
+	clang -Wall -Wextra -Werror -g -o "$(BIN_NAME)" $(SOURCES)

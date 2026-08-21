@@ -78,7 +78,7 @@ project_binary() {
     echo "${project}/${lang}/target/debug/${project}"
     ;;
   c)
-    echo "${project}/${lang}/${project}"
+    echo "${project}/${lang}/bin/${project}"
     ;;
   *)
     echo "Unsupported language: $lang"
