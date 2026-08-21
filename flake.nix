@@ -38,7 +38,10 @@
 
             # C
             clang
+            valgrind
             gnumake
+            gdb
+            gf
           ];
         };
       }
