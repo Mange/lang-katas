@@ -8,6 +8,7 @@ set -euo pipefail
 #
 
 only_project=""
+only_lang=""
 
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
@@ -19,6 +20,10 @@ while [[ "$#" -gt 0 ]]; do
     only_project="$2"
     shift 2
     ;;
+  --lang)
+    only_lang="$2"
+    shift 2
+    ;;
   *)
     echo "Unknown argument: $1"
     exit 1
@@ -27,9 +32,15 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 # Supported languages
-langs=(
+all_langs=(
   rust
+  c
 )
+
+langs=("${all_langs[@]}")
+if [[ -n "$only_lang" ]]; then
+  langs=("$only_lang")
+fi
 
 test_runners=()
 
@@ -43,6 +54,12 @@ build_project() {
       cd "${project}/rust"
       cargo test
       cargo build --quiet
+    )
+    ;;
+  c)
+    (
+      cd "${project}/c"
+      make
     )
     ;;
   *)
@@ -59,6 +76,9 @@ project_binary() {
   case "$lang" in
   rust)
     echo "${project}/${lang}/target/debug/${project}"
+    ;;
+  c)
+    echo "${project}/${lang}/${project}"
     ;;
   *)
     echo "Unsupported language: $lang"
@@ -88,7 +108,7 @@ test_project() {
 }
 
 # Determine which test-runners are available, and build them.
-for lang in "${langs[@]}"; do
+for lang in "${all_langs[@]}"; do
   # Skip test-runner implementations that do not exist
   if [ ! -d "test-runner/${lang}" ]; then
     continue
