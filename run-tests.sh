@@ -101,8 +101,8 @@ test_project() {
     if [[ "$project" = "test-runner" ]]; then
       "${project}/run-tests.sh" "${test_runner}"
     else
-      echo "$test_runner" "$binary" -- "${project}/"tests/*.txt
-      "$test_runner" "$binary" -- "${project}/"tests/*.txt
+      echo "$test_runner" valgrind --quiet "$binary" -- "${project}/"tests/*.txt
+      "$test_runner" valgrind --quiet "$binary" -- "${project}/"tests/*.txt
     fi
   done
 }
