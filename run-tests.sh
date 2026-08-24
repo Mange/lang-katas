@@ -78,6 +78,18 @@ build_project() {
   esac
 }
 
+build_binary_cmd() {
+  local -n retarray="$1" || return 1
+  local project="$2"
+  local lang="$3"
+
+  if [[ "$lang" == c ]]; then
+    retarray=(valgrind --quiet)
+  fi
+
+  retarray+=("$(project_binary "$project" "$lang")")
+}
+
 project_binary() {
   local project="$1"
   local lang="$2"
@@ -103,18 +115,26 @@ test_project() {
   local project="$1"
   local lang="$2"
   local testdir="${project}/tests"
-  local binary
+  local binary_cmd
 
   build_project "$project" "$lang"
-  binary=$(project_binary "$project" "$lang")
+
+  declare -a binary_cmd
+  build_binary_cmd binary_cmd "$project" "$lang"
 
   for test_runner in "${test_runners[@]}"; do
     # test-runner is a special case. We must instead invoke its own test script.
     if [[ "$project" = "test-runner" ]]; then
       "${project}/run-tests.sh" "${test_runner}"
     else
-      echo "$test_runner" valgrind --quiet "$binary" -- "${project}/"tests/*.txt
-      "$test_runner" valgrind --quiet "$binary" -- "${project}/"tests/*.txt
+      # Remove old Valgrind cores that may be lying around before running
+      # Valgrind again.
+      if [[ "${binary_cmd[0]}" == "valgrind" ]]; then
+        rm -f vgcore.*
+      fi
+
+      echo "$test_runner" "${binary_cmd[@]}" -- "${project}/"tests/*.txt
+      "$test_runner" "${binary_cmd[@]}" -- "${project}/"tests/*.txt
     fi
   done
 }

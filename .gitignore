@@ -3,6 +3,7 @@
 
 # C output
 */c/bin
+vgcore.*
 
 # Odin output
 */odin/bin
