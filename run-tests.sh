@@ -33,8 +33,9 @@ done
 
 # Supported languages
 all_langs=(
-  rust
   c
+  odin
+  rust
 )
 
 langs=("${all_langs[@]}")
@@ -62,6 +63,14 @@ build_project() {
       make
     )
     ;;
+  odin)
+    (
+      cd "${project}/odin"
+      odin test tests
+      mkdir -p bin
+      odin build -debug -out="bin/${project}" .
+    )
+    ;;
   *)
     echo "Unsupported language: $lang"
     exit 1
@@ -78,6 +87,9 @@ project_binary() {
     echo "${project}/${lang}/target/debug/${project}"
     ;;
   c)
+    echo "${project}/${lang}/bin/${project}"
+    ;;
+  odin)
     echo "${project}/${lang}/bin/${project}"
     ;;
   *)
